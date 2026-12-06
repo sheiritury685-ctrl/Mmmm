@@ -1,20 +1,67 @@
+
 name: Build APK
+
 on:
   push:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - run: unzip -qo "NetTree Direct.zip"
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: 17 }
-      - uses: gradle/actions/setup-gradle@v4
-        with: { gradle-version: 8.7 }
-      - run: gradle assembleDebug --no-daemon
+      - name: Download Repository
+        uses: actions/checkout@v4
+
+      - name: Find and Extract Project
+        run: |
+          set -e
+
+          echo "Checking ZIP files..."
+
+          if [ -f "app.zip" ]; then
+            ZIP_FILE="app.zip"
+          elif [ -f "NetTree Direct.zip" ]; then
+            ZIP_FILE="NetTree Direct.zip"
+          elif [ -f "NetTree-Direct.zip" ]; then
+            ZIP_FILE="NetTree-Direct.zip"
+          else
+            echo "ERROR: Project ZIP file not found!"
+            echo "Files in repository:"
+            ls -la
+            exit 1
+          fi
+
+          echo "Found: $ZIP_FILE"
+          unzip -qo "$ZIP_FILE"
+
+          if [ ! -f "NetTree-Direct/settings.gradle.kts" ]; then
+            echo "ERROR: Project folder not found!"
+            find . -maxdepth 3 -name settings.gradle.kts
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android APK
         working-directory: NetTree-Direct
-      - uses: actions/upload-artifact@v4
+        run: gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: APK
           path: NetTree-Direct/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
